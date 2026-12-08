@@ -5,7 +5,7 @@ import { FileCodeSchema, FilePlanSchema, RevisionResultSchema } from './aiSchema
 import { buildFileCodeSystem, FILE_PLAN_SYSTEM, REVISE_SYSTEM } from './prompts.js';
 import { normalizeContent } from './contentNormalizer.js';
 import { validateAndFixCode, validateRevisionContent, checkSyntax } from './codeValidator.js';
-
+import { healProject } from './projectHealer.js';
 // --- Groq Model Client Setup ---
 const MODEL = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
 const MAX_CONCURRENCY = parseInt(process.env.AI_MAX_CONCURRENCY || '1', 10);
@@ -203,10 +203,12 @@ export async function generateProject(prompt, callbacks) {
   }
 
   // Guarantee the entry point exists, even if the AI failed to produce it
-  if (!files['/styles.css']) {
-    files['/styles.css'] = '/* default styles */\n';
+   const healedResult = healProject(files, plan);
+  if (healedResult.log.length > 0) {
+    console.log(`[Healer] ${healedResult.log.join(' | ')}`);
   }
 
+  return { files: healedResult.files, description: plan.projectDescription };
   if (!files['/App.js']) {
     console.warn('[AI] /App.js missing, creating default App.js from generated components');
     files['/App.js'] = buildDefaultApp(files);

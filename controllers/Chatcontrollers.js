@@ -1,7 +1,7 @@
 import { Project } from "../models/project.js";
 import { reviseProject } from "../services/ai.js";
 import { applyOperations } from "../services/diff.js";
-
+import { healProject } from "../services/projectHealer.js";
 // Build a compact manifest (path + hash + size) instead of sending all code
 export function buildManifest(files) {
   const manifest = [];
@@ -58,17 +58,11 @@ export async function chat(req, res) {
     console.log(`[AI] Got ${result.operations.length} operations: ${result.description}`);
 
     // Apply operations to the file map
-    const { files: updatedFiles, applied, errors } = applyOperations(
-      project.files,
-      result.operations
-    );
-
-    if (errors.length > 0) {
-      console.warn("[Diff] Errors applying operations:", errors);
-    }
+   const healed = healProject(updatedFiles, null);
+if (healed.log.length > 0) console.log(`[Healer] ${healed.log.join(' | ')}`);
+project.files = healed.files;
 
     // Update project in DB
-    project.files = updatedFiles;
     project.markModified("files");
     project.version += 1;
     project.status = "completed";
